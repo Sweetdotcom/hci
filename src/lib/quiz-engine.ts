@@ -25,10 +25,10 @@ export const bestScore = (s: ProgressState, id: number) =>
   mp(s, id).attempts.reduce<number | null>((b, a) => (b === null || a.score > b ? a.score : b), null);
 export const latestAttempt = (s: ProgressState, id: number): Attempt | undefined => mp(s, id).attempts.at(-1);
 
-/** Module 1 is always open. Module n opens once module n-1 was passed AND its results review was viewed. */
+/** Module 1 is always open. Module n opens as soon as module n-1 is passed (8/10 or higher). */
 export function isUnlocked(s: ProgressState, id: number): boolean {
   if (id <= 1) return true;
-  return hasPassed(s, id - 1) && mp(s, id - 1).reviewed;
+  return hasPassed(s, id - 1);
 }
 
 export function moduleStatus(s: ProgressState, id: number): ModuleStatus {
@@ -39,16 +39,16 @@ export function moduleStatus(s: ProgressState, id: number): ModuleStatus {
   return "available";
 }
 
-/** The module the student should work on next (first one not yet passed + reviewed). */
+/** The module the student should work on next (first one not yet passed). */
 export function currentModuleId(s: ProgressState): number | null {
   for (const m of MODULES) {
-    if (!(hasPassed(s, m.id) && mp(s, m.id).reviewed)) return isUnlocked(s, m.id) ? m.id : null;
+    if (!hasPassed(s, m.id)) return isUnlocked(s, m.id) ? m.id : null;
   }
   return null;
 }
 
 export const isCourseComplete = (s: ProgressState) =>
-  MODULES.every((m) => hasPassed(s, m.id) && mp(s, m.id).reviewed);
+  MODULES.every((m) => hasPassed(s, m.id));
 
 export function courseStats(s: ProgressState) {
   const completed = MODULES.filter((m) => moduleStatus(s, m.id) === "completed").length;

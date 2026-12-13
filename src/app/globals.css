@@ -13,7 +13,17 @@
   :focus-visible { outline: 2px solid #526B5B; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+  @media print {
+    @page {
+      size: landscape;
+      margin: 12mm;
+    }
+    body {
+      background: #FFFFFF !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
   }
 }
 
@@ -23,13 +33,47 @@
   .formula {
     @apply rounded-lg border border-accent/20 bg-accent-light px-4 py-3 font-mono text-[15px] text-accent-dark;
   }
+  .dot-grid {
+    background-color: #FFFFFF;
+    background-image: radial-gradient(#D5D9D3 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .hero-wash {
+    background-image: radial-gradient(
+      ellipse 68% 58% at 74% 30%,
+      rgba(232, 238, 232, 0.75) 0%,
+      rgba(245, 245, 242, 0) 72%
+    );
+  }
   .range {
-    @apply h-1 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent;
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent transition-opacity;
+    -webkit-appearance: none;
+    touch-action: pan-y;
+    background: linear-gradient(
+      to right,
+      #526B5B 0%,
+      #526B5B var(--range-pct, 50%),
+      #E6E7E2 var(--range-pct, 50%),
+      #E6E7E2 100%
+    );
+  }
+  .range::-moz-range-track {
+    background: transparent;
+    border: none;
   }
   .range::-webkit-slider-thumb {
-    @apply h-4 w-4 appearance-none rounded-full border-2 border-white bg-accent shadow;
+    @apply h-4 w-4 appearance-none rounded-full border-2 border-white bg-accent shadow-sm transition-transform duration-150 hover:scale-110;
+    -webkit-appearance: none;
   }
   .range::-moz-range-thumb {
-    @apply h-4 w-4 rounded-full border-2 border-white bg-accent shadow;
+    @apply h-4 w-4 rounded-full border-2 border-white bg-accent shadow-sm transition-transform duration-150 hover:scale-110;
+  }
+  @media (pointer: coarse) {
+    .range::-webkit-slider-thumb {
+      @apply h-5 w-5;
+    }
+    .range::-moz-range-thumb {
+      @apply h-5 w-5;
+    }
   }
 }

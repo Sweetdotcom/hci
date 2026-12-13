@@ -62,7 +62,7 @@ export function CountUp({ to, duration = 0.9, className }: { to: number; duratio
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
     <div role="status" className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-muted">
-      <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden />
+      <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" strokeWidth={1.75} aria-hidden />
       <span className="text-sm">{label}</span>
     </div>
   );
@@ -74,9 +74,9 @@ export function StateMessage({
   return (
     <div className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-3 text-center">
       <div className="flex h-11 w-11 items-center justify-center rounded-full bg-warning-light text-warning">
-        {icon ?? <AlertTriangle className="h-5 w-5" aria-hidden />}
+        {icon ?? <AlertTriangle className="h-5 w-5" strokeWidth={1.75} aria-hidden />}
       </div>
-      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="font-serif text-2xl font-medium tracking-[-0.015em] text-ink">{title}</h1>
       <p className="text-sm leading-relaxed text-muted">{body}</p>
       {action && <div className="mt-2">{action}</div>}
     </div>

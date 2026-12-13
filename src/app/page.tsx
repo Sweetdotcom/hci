@@ -1,93 +1,158 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Clock } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
-import { Eyebrow } from "@/components/ui/primitives";
-import { ModuleIcon } from "@/components/ui/ModuleIcon";
 import { Container } from "@/components/layout/Container";
-import { HeroIllustration } from "@/components/layout/HeroIllustration";
+import { PhysicsCardDeck } from "@/components/layout/PhysicsCardDeck";
+import { PhysicsReelPlayer } from "@/components/layout/PhysicsReelPlayer";
 import { MODULES, PASS_MARK, QUESTIONS_PER_MODULE, TOTAL_MODULES, TOTAL_QUESTIONS } from "@/data/modules";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
+const LEARNING_RHYTHM = [
+  {
+    step: "01",
+    title: "Explore the simulation first",
+    body: "Every module opens with a hands-on lab so you see how vectors, slopes, and forces respond before reading equations.",
+  },
+  {
+    step: "02",
+    title: "Inspect every variable",
+    body: "Hover or tap any symbol inside an equation to see its SI unit, physical meaning, and matching highlight on the diagram.",
+  },
+  {
+    step: "03",
+    title: "Pass 8/10 to unlock the next unit",
+    body: "Focused ten-question assessments with step-by-step explanations confirm mastery before moving forward.",
+  },
+] as const;
+
 export default function LandingPage() {
-  const stats = [
-    { value: TOTAL_MODULES, label: "Lessons" },
-    { value: TOTAL_QUESTIONS, label: "Assessment questions" },
-    { value: `${PASS_MARK}/${QUESTIONS_PER_MODULE}`, label: "To pass each module" },
-  ];
   return (
     <>
-      <section className="border-b border-line">
-        <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}>
-            <Eyebrow className="text-accent">Physics</Eyebrow>
-            <h1 className="mt-4 text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl">
+      {/* Hero + Tilted 5-Card Physics Deck */}
+      <section className="hero-wash overflow-hidden border-b border-line pb-16 pt-14 sm:pb-20 sm:pt-20">
+        <Container>
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease }}
+            className="mx-auto max-w-2xl text-center"
+          >
+            <h1 className="font-serif text-[2.75rem] font-medium leading-[1.06] tracking-[-0.02em] text-ink sm:text-[4rem]">
               Understand Motion.
               <br />
-              <span className="text-accent">Master Mechanics.</span>
+              <em className="italic text-accent">Master Mechanics.</em>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-              Motion &amp; Mechanics is a focused course in introductory physics. Work through five short lessons, explore each idea with
-              an interactive demonstration, then prove it in a ten-question assessment that unlocks the next topic.
+            <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
+              An interactive introductory physics course across five visual modules—experiment with live motion labs, inspect core formulas, and build real intuition.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <ButtonLink href="/dashboard" size="lg">
-                Start Learning <ArrowRight className="h-4 w-4" aria-hidden />
+                Start Learning <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
               </ButtonLink>
-              <ButtonLink href="/#topics" variant="secondary" size="lg">Explore Topics</ButtonLink>
+              <ButtonLink href="/#syllabus" variant="secondary" size="lg">
+                View Syllabus
+              </ButtonLink>
             </div>
-            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-line pt-6">
-              {stats.map((s) => (
-                <div key={s.label} className="flex flex-col-reverse justify-end">
-                  <dt className="mt-1 text-xs leading-snug text-muted">{s.label}</dt>
-                  <dd className="num text-3xl font-medium">{s.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <p className="num mt-6 text-xs text-muted">
+              {TOTAL_MODULES} interactive modules · {TOTAL_QUESTIONS} mastery questions · {PASS_MARK}/{QUESTIONS_PER_MODULE} to pass
+            </p>
           </motion.div>
+
           <motion.div
-            className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6"
-            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.1, ease }}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.1, ease }}
+            className="mt-10 sm:mt-14"
           >
-            <HeroIllustration />
-            <p className="mt-3 text-xs text-muted">Fig. 1 — Equal time intervals; arrows show instantaneous velocity.</p>
+            <PhysicsCardDeck />
           </motion.div>
         </Container>
       </section>
 
-      <section id="topics" className="scroll-mt-20 py-16 sm:py-20">
+      {/* Band 2: Asymmetric Feature Split — Live Physics Reel (Left) + Calm Reading Guide (Right) */}
+      <section aria-labelledby="reel-heading" className="border-b border-line bg-surface/55 py-16 sm:py-24">
         <Container>
-          <Eyebrow>The curriculum</Eyebrow>
-          <h2 className="mt-3 max-w-xl text-3xl font-semibold tracking-tight">Five modules, one clear path.</h2>
-          <p className="mt-3 max-w-xl text-muted">
-            Each module must be passed with at least 8 out of 10 before the next one opens.
-          </p>
-          <ol className="mt-10 divide-y divide-line border-y border-line">
-            {MODULES.map((m, i) => (
-              <motion.li
-                key={m.id}
-                initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }}
-                transition={{ duration: 0.3, delay: i * 0.04, ease }}
-                className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-1 py-5 sm:grid-cols-[3rem_auto_1fr_auto]"
-              >
-                <span className="num text-sm text-muted">{String(m.id).padStart(2, "0")}</span>
-                <span className="hidden h-10 w-10 items-center justify-center rounded-lg bg-accent-light text-accent sm:flex">
-                  <ModuleIcon name={m.icon} className="h-5 w-5" />
-                </span>
-                <div className="col-start-2 sm:col-start-auto">
-                  <h3 className="font-medium">{m.title}</h3>
-                  <p className="text-sm text-muted">{m.summary}</p>
-                </div>
-                <span className="col-start-2 flex items-center gap-1.5 text-xs text-muted sm:col-start-auto">
-                  <Clock className="h-3.5 w-3.5" aria-hidden /> {m.minutes} min · 10 questions
-                </span>
-              </motion.li>
+          <div className="grid items-center gap-12 lg:grid-cols-[1.25fr_0.95fr] lg:gap-16">
+            <div>
+              <PhysicsReelPlayer />
+            </div>
+
+            <div>
+              <h2 id="reel-heading" className="font-serif text-3xl font-medium leading-tight tracking-[-0.015em] text-ink sm:text-4xl">
+                See real mechanics come alive.
+              </h2>
+              <p className="mt-3 text-[15px] leading-7 text-muted">
+                Instead of memorizing static textbook formulas, watch velocity components, acceleration slopes, and forces react in real time.
+              </p>
+
+              <ol className="mt-8 divide-y divide-line border-t border-line">
+                {LEARNING_RHYTHM.map((item) => (
+                  <li key={item.step} className="flex gap-4 py-4">
+                    <span className="num pt-0.5 text-xs font-semibold text-accent">{item.step}</span>
+                    <div>
+                      <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">{item.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      {/* Band 3: Quiet, Narrow Editorial Syllabus Index */}
+      <section id="syllabus" className="scroll-mt-20 py-16 sm:py-24">
+        <Container narrow>
+          <div className="border-b border-line pb-6">
+            <h2 className="font-serif text-3xl font-medium tracking-[-0.015em] text-ink sm:text-4xl">
+              Course syllabus
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              Work sequentially from Module 01 to Module 05. Each unit takes 25–35 minutes including its interactive lab and assessment.
+            </p>
+          </div>
+
+          <ol className="divide-y divide-line border-b border-line">
+            {MODULES.map((m) => (
+              <li key={m.id}>
+                <Link
+                  href={`/modules/${m.id}`}
+                  className="group flex items-center justify-between gap-4 py-5 transition-colors hover:text-accent-dark"
+                >
+                  <div className="flex min-w-0 items-baseline gap-4 sm:gap-6">
+                    <span className="num shrink-0 text-xs font-medium text-muted">
+                      {String(m.id).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-semibold tracking-tight text-ink transition-colors group-hover:text-accent-dark">
+                        {m.title}
+                      </h3>
+                      <p className="mt-0.5 text-sm text-muted">{m.summary}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3 text-xs text-muted">
+                    <span className="num hidden sm:inline">{m.minutes} min</span>
+                    <ChevronRight
+                      className="h-4 w-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+                      strokeWidth={1.75}
+                      aria-hidden
+                    />
+                  </div>
+                </Link>
+              </li>
             ))}
           </ol>
-          <div className="mt-10">
-            <ButtonLink href="/dashboard" size="lg">Start Learning <ArrowRight className="h-4 w-4" aria-hidden /></ButtonLink>
+
+          <div className="mt-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <p className="text-sm text-muted">Ready to begin with Module 01: Speed and Velocity?</p>
+            <ButtonLink href="/dashboard" size="lg">
+              Open Dashboard <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            </ButtonLink>
           </div>
         </Container>
       </section>

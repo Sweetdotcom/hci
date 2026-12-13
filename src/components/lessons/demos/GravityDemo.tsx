@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DemoShell, PlayControls, Readout, Slider, useTimeline } from "./shared";
+import { DemoShell, LiveEquationBar, PlayControls, PresetBar, Readout, Slider, useTimeline } from "./shared";
 import { cn } from "@/lib/cn";
 
 const WORLDS = [
@@ -16,6 +16,7 @@ export function GravityDemo() {
   const [worldIdx, setWorldIdx] = useState(0);
   const [mass, setMass] = useState(5);
   const [height, setHeight] = useState(40);
+  const [hl, setHl] = useState<string | null>(null);
   const { g, name } = WORLDS[worldIdx];
   const fallTime = Math.sqrt((2 * height) / g);
   const tl = useTimeline(fallTime);
@@ -28,11 +29,43 @@ export function GravityDemo() {
   const top = 24, bottom = 214;
   const Y = (d: number) => top + (d / height) * (bottom - top);
   const radius = (m: number) => 8 + Math.sqrt(m) * 1.6;
+  const solved = Math.abs(fallTime - 2.0) <= 0.1;
 
   return (
     <DemoShell
       title="Free-fall lab"
       description="No air resistance. A 1 kg reference ball and your chosen mass are released together. Compare their fall with their weights."
+      challenge={{
+        goal: "Adjust world and drop height so both balls land in 2.00 s (±0.10 s).",
+        hint: "Hint: t = √(2h/g). Try 20 m on Earth or 50 m on Jupiter — mass does not change fall time.",
+        solved,
+      }}
+      presets={
+        <PresetBar
+          presets={[
+            { label: "Earth · 20 m", active: worldIdx === 0 && height === 20, onSelect: () => { setWorldIdx(0); setHeight(20); tl.reset(); } },
+            { label: "Moon · 20 m", active: worldIdx === 1 && height === 20, onSelect: () => { setWorldIdx(1); setHeight(20); tl.reset(); } },
+            { label: "Jupiter · 80 m", active: worldIdx === 3 && height === 80, onSelect: () => { setWorldIdx(3); setHeight(80); tl.reset(); } },
+          ]}
+        />
+      }
+      equation={
+        <LiveEquationBar
+          activeId={hl}
+          onHighlight={setHl}
+          parts={[
+            { id: "mass", symbol: "W", value: `${weight.toFixed(1)} N`, tone: "accent" },
+            { op: "=" },
+            { id: "mass", symbol: "m", value: `${mass} kg`, tone: "accent" },
+            { op: "×" },
+            { symbol: "g", value: `${g}` },
+            { op: "·" },
+            { id: "height", symbol: "h", value: `${height} m`, tone: "warning" },
+            { op: "→" },
+            { symbol: "t", value: `${fallTime.toFixed(2)} s` },
+          ]}
+        />
+      }
       controls={
         <>
           <fieldset>
@@ -76,15 +109,18 @@ export function GravityDemo() {
         <line x1="20" y1={top} x2="340" y2={top} stroke="#E6E7E2" strokeDasharray="3 4" />
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
           <g key={f}>
-            <line x1="40" y1={Y(f * height)} x2="48" y2={Y(f * height)} stroke="#242722" />
-            <text x="36" y={Y(f * height) + 3} fontSize="9" textAnchor="end" fill="#686C66" fontFamily="var(--font-mono)">{Math.round(f * height)}</text>
+            <line x1="40" y1={Y(f * height)} x2="48" y2={Y(f * height)} stroke={hl === "height" ? "#B58B4B" : "#242722"} strokeWidth={hl === "height" ? "2" : "1"} />
+            <text x="36" y={Y(f * height) + 3} fontSize="9" textAnchor="end" fill={hl === "height" ? "#7a5a22" : "#686C66"} fontWeight={hl === "height" ? "700" : "400"} fontFamily="var(--font-mono)">{Math.round(f * height)}</text>
           </g>
         ))}
-        <text x="20" y="12" fontSize="9" fill="#686C66">m fallen</text>
-        <circle cx="140" cy={Y(dist) - radius(1)} r={radius(1)} fill="#E8EEE8" stroke="#526B5B" strokeWidth="1.5" />
+        {hl === "height" && (
+          <line x1="44" y1={top} x2="44" y2={bottom} stroke="#B58B4B" strokeWidth="2.5" />
+        )}
+        <text x="20" y="12" fontSize="9" fill={hl === "height" ? "#7a5a22" : "#686C66"}>m fallen</text>
+        <circle cx="140" cy={Y(dist) - radius(1)} r={radius(1)} fill="#E8EEE8" stroke="#526B5B" strokeWidth="1.5" opacity={hl === "mass" ? "0.45" : "1"} />
         <text x="140" y="240" textAnchor="middle" fontSize="10" fill="#686C66">1 kg</text>
-        <circle cx="240" cy={Y(dist) - radius(mass)} r={radius(mass)} fill="#526B5B" />
-        <text x="240" y="240" textAnchor="middle" fontSize="10" fill="#686C66">{mass} kg</text>
+        <circle cx="240" cy={Y(dist) - radius(mass)} r={radius(mass)} fill="#526B5B" stroke={hl === "mass" ? "#242722" : "none"} strokeWidth={hl === "mass" ? "3" : "0"} />
+        <text x="240" y="240" textAnchor="middle" fontSize="10" fill={hl === "mass" ? "#242722" : "#686C66"} fontWeight={hl === "mass" ? "700" : "400"}>{mass} kg</text>
       </svg>
     </DemoShell>
   );

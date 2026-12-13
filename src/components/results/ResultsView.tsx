@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, ClipboardList, Lock, RotateCcw, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, ClipboardList, Lock, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import type { ModuleContent } from "@/types/module";
 import { useProgress } from "@/hooks/useProgress";
@@ -13,7 +13,7 @@ import { isUnlocked, hasPassed } from "@/lib/quiz-engine";
 import { scoreAnswers } from "@/lib/scoring";
 import { cn } from "@/lib/cn";
 import { ButtonLink } from "@/components/ui/Button";
-import { Badge, Card, CountUp, Eyebrow, LoadingState, StateMessage } from "@/components/ui/primitives";
+import { Badge, CountUp, LoadingState, StateMessage } from "@/components/ui/primitives";
 import { Container } from "@/components/layout/Container";
 import { AnswerReview } from "./AnswerReview";
 
@@ -28,8 +28,12 @@ export function ResultsView({ module: m }: { module: ModuleContent }) {
   if (!isUnlocked(state, m.id)) {
     return (
       <Container>
-        <StateMessage icon={<Lock className="h-5 w-5" aria-hidden />} title={`Module ${m.id} is locked`}
-          body="There are no results to show yet." action={<ButtonLink href="/dashboard" variant="secondary">Back to Dashboard</ButtonLink>} />
+        <StateMessage
+          icon={<Lock className="h-5 w-5" strokeWidth={1.75} aria-hidden />}
+          title={`Module ${m.id} is locked`}
+          body="There are no results to show yet."
+          action={<ButtonLink href="/dashboard" variant="secondary">Back to Dashboard</ButtonLink>}
+        />
       </Container>
     );
   }
@@ -39,9 +43,12 @@ export function ResultsView({ module: m }: { module: ModuleContent }) {
   if (attempts.length === 0) {
     return (
       <Container>
-        <StateMessage icon={<ClipboardList className="h-5 w-5" aria-hidden />} title="No results yet"
+        <StateMessage
+          icon={<ClipboardList className="h-5 w-5" strokeWidth={1.75} aria-hidden />}
+          title="No results yet"
           body="You haven’t submitted an assessment for this module. Complete it to see your score and answer review."
-          action={<ButtonLink href={`/assessment/${m.id}`}>Go to assessment</ButtonLink>} />
+          action={<ButtonLink href={`/assessment/${m.id}`}>Go to assessment</ButtonLink>}
+        />
       </Container>
     );
   }
@@ -54,135 +61,200 @@ export function ResultsView({ module: m }: { module: ModuleContent }) {
   const nextModule = getModule(m.id + 1);
   const isFinal = m.id === TOTAL_MODULES;
   const modulePassed = hasPassed(state, m.id);
-  const reviewed = mp.reviewed && modulePassed;
   const nextUnlocked = nextModule ? isUnlocked(state, nextModule.id) : false;
   const viewingLatest = idx === attempts.length - 1;
 
   return (
     <Container narrow className="py-10 sm:py-14">
-      <Eyebrow>Assessment results · Module {String(m.id).padStart(2, "0")}</Eyebrow>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{m.title}</h1>
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-muted sm:text-sm">
+        <Link href="/dashboard" className="hover:text-ink">Dashboard</Link>
+        <ChevronRight className="h-3.5 w-3.5 text-muted/60" strokeWidth={1.75} aria-hidden />
+        <Link href={`/modules/${m.id}`} className="hover:text-ink">
+          Module {String(m.id).padStart(2, "0")}
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5 text-muted/60" strokeWidth={1.75} aria-hidden />
+        <span className="text-ink">Results</span>
+      </nav>
 
-      {/* Score card */}
-      <motion.div
+      {/* Gradebook Header */}
+      <header className="mt-6 flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
+        <div>
+          <p className="num text-xs text-muted">
+            Module {String(m.id).padStart(2, "0")} · Attempt {idx + 1} of {attempts.length} · {new Date(attempt.submittedAt).toLocaleString()}
+          </p>
+          <h1 className="mt-2 font-serif text-3xl font-medium tracking-[-0.015em] text-ink sm:text-4xl">{m.title}</h1>
+        </div>
+        <Badge tone={passed ? "success" : "danger"} className="mt-1">
+          {passed ? (
+            <><CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Passed {summary.score}/{summary.total}</>
+          ) : (
+            <><XCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Not passed · {summary.score}/{summary.total}</>
+          )}
+        </Badge>
+      </header>
+
+      {/* Gradebook Score & 80% Threshold Bar */}
+      <motion.section
         key={idx}
-        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="mt-8"
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        aria-label="Assessment score summary"
+        className="border-b border-line py-7"
       >
-        <Card className={cn("overflow-hidden", passed ? "border-success/30" : "border-danger/30")}>
-          <div className="flex flex-col items-start gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
-            <div className="flex-1">
-              <div className="flex items-center gap-3">
-                <motion.span
-                  initial={passed ? { scale: 0.7, opacity: 0 } : { x: 0, opacity: 0 }}
-                  animate={passed ? { scale: 1, opacity: 1 } : { x: [0, -4, 4, -2, 0], opacity: 1 }}
-                  transition={{ duration: passed ? 0.4 : 0.5, delay: 0.2 }}
-                  className={passed ? "text-success" : "text-[#9d4f4a]"}
-                >
-                  {passed ? <CheckCircle2 className="h-7 w-7" aria-hidden /> : <XCircle className="h-7 w-7" aria-hidden />}
-                </motion.span>
-                <Badge tone={passed ? "success" : "danger"} className="text-sm">{passed ? "PASS" : "FAILED"}</Badge>
-              </div>
-              <p className="mt-4 text-[15px] leading-relaxed text-ink/85" role="status">
-                {passed
-                  ? score10(summary.score) ? "Perfect score. You’ve mastered this module." : "Well done. You’ve met the passing requirement for this module."
-                  : `You need at least ${PASS_MARK}/${QUESTIONS_PER_MODULE} to pass. Review the explanations below, then try again.`}
-              </p>
-              <p className="mt-2 text-xs text-muted">
-                Attempt {idx + 1} of {attempts.length} · {new Date(attempt.submittedAt).toLocaleString()}
-              </p>
-            </div>
-            <div className="text-left sm:text-right">
-              <p className="num text-6xl font-medium leading-none tracking-tight sm:text-7xl">
-                <CountUp to={summary.score} />
-                <span className="text-3xl text-muted sm:text-4xl">/{summary.total}</span>
-              </p>
-              <p className="num mt-2 text-lg text-muted"><CountUp to={summary.percentage} />%</p>
-            </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <p className="num text-5xl font-semibold leading-none tracking-tight text-ink sm:text-6xl">
+              <CountUp to={summary.score} />
+              <span className="text-2xl font-normal text-muted sm:text-3xl">/{summary.total}</span>
+            </p>
+            <p className="num text-lg text-muted">
+              <CountUp to={summary.percentage} />%
+            </p>
           </div>
-          <dl className="grid grid-cols-3 divide-x divide-line border-t border-line bg-canvas/40 text-center">
-            {[["Correct", summary.correctCount], ["Incorrect", summary.incorrectCount], ["Passing score", `${PASS_MARK}/${QUESTIONS_PER_MODULE}`]].map(([k, v]) => (
-              <div key={k} className="px-2 py-4">
-                <dt className="text-xs text-muted">{k}</dt>
-                <dd className="num mt-1 text-xl font-medium">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-      </motion.div>
+          <p className="text-sm text-muted" role="status">
+            {passed
+              ? summary.score === 10
+                ? "Full marks achieved."
+                : "Passing threshold met."
+              : `Minimum ${PASS_MARK}/${QUESTIONS_PER_MODULE} (80%) required to pass.`}
+          </p>
+        </div>
 
-      {/* Progress update */}
-      <Card className="mt-4 p-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Progress update</p>
-        <p className="mt-1.5 text-sm leading-relaxed">
+        {/* Score vs 80% threshold bar */}
+        <div className="mt-6">
+          <div className="relative h-2 w-full rounded-full bg-line">
+            <div
+              className={cn("h-full rounded-full transition-all duration-500", passed ? "bg-success" : "bg-danger")}
+              style={{ width: `${summary.percentage}%` }}
+            />
+            <div
+              className="absolute -top-1.5 bottom-[-6px] w-0.5 bg-ink"
+              style={{ left: "80%" }}
+              aria-hidden
+            />
+          </div>
+          <div className="relative mt-2 flex justify-between text-[11px] text-muted">
+            <span className="num">0%</span>
+            <span className="num absolute -translate-x-1/2 font-medium text-ink" style={{ left: "80%" }}>
+              80% pass
+            </span>
+            <span className="num">100%</span>
+          </div>
+        </div>
+
+        {/* Clean 3-column metrics strip */}
+        <dl className="mt-7 grid grid-cols-3 gap-6 border-t border-line pt-5">
+          <div>
+            <dt className="text-xs text-muted">Correct</dt>
+            <dd className="num mt-1 text-xl font-medium text-ink">{summary.correctCount}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Incorrect</dt>
+            <dd className="num mt-1 text-xl font-medium text-ink">{summary.incorrectCount}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Pass threshold</dt>
+            <dd className="num mt-1 text-xl font-medium text-ink">{PASS_MARK}/{QUESTIONS_PER_MODULE}</dd>
+          </div>
+        </dl>
+
+        {/* Grounded progress note */}
+        <p
+          className={cn(
+            "mt-6 border-l-2 pl-3.5 text-sm leading-relaxed text-ink/85",
+            passed ? "border-success" : "border-line",
+          )}
+        >
           {passed
-            ? reviewed
-              ? isFinal ? "Module 05 completed. You’ve finished the course." : `Module ${String(m.id).padStart(2, "0")} completed. Module ${String(m.id + 1).padStart(2, "0")} is now unlocked.`
-              : `Module ${String(m.id).padStart(2, "0")} passed. ${isFinal ? "Review your answers below to complete the course." : `Review all ${QUESTIONS_PER_MODULE} answers below to unlock Module ${String(m.id + 1).padStart(2, "0")}.`}`
-            : modulePassed ? "You’ve already passed this module earlier; this retake does not change that."
-            : `${nextModule ? `Module ${String(m.id + 1).padStart(2, "0")} stays locked` : "The course stays incomplete"} until you score ${PASS_MARK}/${QUESTIONS_PER_MODULE} or higher.`}
+            ? isFinal
+              ? "Module 05 completed. All course requirements are satisfied."
+              : `Module ${String(m.id).padStart(2, "0")} passed. Module ${String(m.id + 1).padStart(2, "0")} is now unlocked.`
+            : modulePassed
+              ? "You previously passed this module; this retake does not lock your progress."
+              : `${nextModule ? `Module ${String(m.id + 1).padStart(2, "0")} remains locked` : "Course completion remains pending"} until you score ${PASS_MARK}/${QUESTIONS_PER_MODULE} or higher.`}
         </p>
-      </Card>
 
-      {/* Areas to improve */}
-      {!passed && summary.weakTopics.length > 0 && (
-        <Card className="mt-4 border-warning/30 p-5">
-          <h2 className="font-semibold">Areas that need improvement</h2>
-          <p className="mt-1 text-sm text-muted">Revisit these topics in the lesson before retaking.</p>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {summary.weakTopics.map((t) => (
-              <li key={t.topic}><Badge tone="warning">{t.topic} · {t.missed} missed</Badge></li>
-            ))}
-          </ul>
-        </Card>
-      )}
+        {/* Weak topics (failed attempt only) */}
+        {!passed && summary.weakTopics.length > 0 && (
+          <div className="mt-6 border-t border-line pt-5">
+            <h2 className="text-sm font-semibold text-ink">Topics to revisit</h2>
+            <ul className="mt-2.5 flex flex-wrap gap-2">
+              {summary.weakTopics.map((t) => (
+                <li key={t.topic}>
+                  <Badge tone="warning">{t.topic} · {t.missed} missed</Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </motion.section>
 
-      <div className="mt-12">
+      {/* Expandable Answer Review */}
+      <div className="mt-10">
         <AnswerReview
           key={`${m.id}-${idx}`}
           questions={questions}
           answers={attempt.answers}
-          alreadyViewed={reviewed}
+          alreadyViewed={mp.reviewed}
           onAllViewed={passed ? onAllViewed : () => {}}
         />
       </div>
 
-      {/* Next actions (only after the review) */}
+      {/* Next actions */}
       <div className="mt-12 border-t border-line pt-8">
         {passed || (modulePassed && viewingLatest) ? (
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">{reviewed ? "Module complete" : "Finish your review to continue"}</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-ink">Next step</h2>
             <p className="mt-1 text-sm text-muted">
-              {reviewed
-                ? isFinal ? "You passed every module. Your course summary is ready." : `Great work. “${nextModule?.title}” is ready when you are.`
-                : `View all ${QUESTIONS_PER_MODULE} answers above to ${isFinal ? "complete the course" : "unlock the next module"}.`}
+              {isFinal
+                ? "Every module is complete. View your final course summary."
+                : `Module ${String(m.id + 1).padStart(2, "0")}: ${nextModule?.title} is unlocked and ready.`}
             </p>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               {isFinal ? (
-                reviewed ? <ButtonLink href="/complete" size="lg">View course completion <ArrowRight className="h-4 w-4" aria-hidden /></ButtonLink> : <DisabledCta label="View course completion" />
-              ) : reviewed && nextUnlocked ? (
-                <ButtonLink href={`/modules/${m.id + 1}`} size="lg">Continue to Next Module <ArrowRight className="h-4 w-4" aria-hidden /></ButtonLink>
-              ) : (
-                <DisabledCta label="Continue to Next Module" />
-              )}
-              <ButtonLink href="/dashboard" variant="secondary" size="lg">Back to Dashboard</ButtonLink>
+                <ButtonLink href="/complete" size="lg">
+                  View course completion <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+                </ButtonLink>
+              ) : nextUnlocked ? (
+                <ButtonLink href={`/modules/${m.id + 1}`} size="lg">
+                  Continue to Module {String(m.id + 1).padStart(2, "0")} <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+                </ButtonLink>
+              ) : null}
+              <ButtonLink href="/dashboard" variant="secondary" size="lg">
+                Back to Dashboard
+              </ButtonLink>
             </div>
           </div>
         ) : (
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">Ready to try again?</h2>
-            <p className="mt-1 text-sm text-muted">Retakes are unlimited. Only a passing attempt unlocks the next module.</p>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <ButtonLink href={`/assessment/${m.id}`} size="lg"><RotateCcw className="h-4 w-4" aria-hidden /> Retake Quiz</ButtonLink>
-              <ButtonLink href={`/modules/${m.id}`} variant="secondary" size="lg">Review lesson</ButtonLink>
+            <h2 className="text-lg font-semibold tracking-tight text-ink">Retake assessment</h2>
+            <p className="mt-1 text-sm text-muted">
+              Review the lesson notes or retake the assessment whenever you’re ready.
+            </p>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href={`/assessment/${m.id}`} size="lg">
+                <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Retake assessment
+              </ButtonLink>
+              <ButtonLink href={`/modules/${m.id}`} variant="secondary" size="lg">
+                Review lesson
+              </ButtonLink>
             </div>
           </div>
         )}
+
         {attempts.length > 1 && (
           <p className="mt-6 text-sm text-muted">
-            Other attempts:{" "}
+            Attempt history:{" "}
             {attempts.map((a, i) => (
-              <Link key={i} href={`/results/${m.id}?attempt=${i + 1}`} className={cn("num mr-2 underline-offset-2 hover:underline", i === idx && "font-medium text-ink")}>
+              <Link
+                key={i}
+                href={`/results/${m.id}?attempt=${i + 1}`}
+                className={cn(
+                  "num mr-3 underline-offset-4 hover:underline",
+                  i === idx ? "font-semibold text-ink" : "text-muted hover:text-ink",
+                )}
+              >
                 #{i + 1} ({a.score}/10)
               </Link>
             ))}
@@ -190,15 +262,5 @@ export function ResultsView({ module: m }: { module: ModuleContent }) {
         )}
       </div>
     </Container>
-  );
-}
-
-const score10 = (n: number) => n === 10;
-
-function DisabledCta({ label }: { label: string }) {
-  return (
-    <button type="button" disabled aria-disabled="true" className="inline-flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-line bg-black/[0.03] px-6 text-[15px] font-medium text-muted">
-      <Lock className="h-4 w-4" aria-hidden /> {label}
-    </button>
   );
 }

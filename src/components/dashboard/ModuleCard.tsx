@@ -1,103 +1,144 @@
 "use client";
 
-import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, CheckCircle2, Clock, Lock } from "lucide-react";
 import type { ModuleContent } from "@/types/module";
 import type { ModuleStatus, ProgressState } from "@/types/progress";
-import { bestScore, hasPassed, modulePercent } from "@/lib/quiz-engine";
+import { bestScore, modulePercent } from "@/lib/quiz-engine";
 import { ButtonLink } from "@/components/ui/Button";
 import { Badge, ProgressBar } from "@/components/ui/primitives";
-import { ModuleIcon } from "@/components/ui/ModuleIcon";
 import { cn } from "@/lib/cn";
 
 const STATUS: Record<ModuleStatus, { label: string; tone: "success" | "accent" | "neutral" | "warning" }> = {
-  completed: { label: "Completed", tone: "success" },
+  completed: { label: "Passed", tone: "success" },
   "in-progress": { label: "In progress", tone: "warning" },
   available: { label: "Available", tone: "accent" },
   locked: { label: "Locked", tone: "neutral" },
 };
 
 export function ModuleCard({
-  module: m, status, state, index,
-}: { module: ModuleContent; status: ModuleStatus; state: ProgressState; index: number }) {
+  module: m,
+  status,
+  state,
+  index,
+  isLast = false,
+}: {
+  module: ModuleContent;
+  status: ModuleStatus;
+  state: ProgressState;
+  index: number;
+  isLast?: boolean;
+}) {
   const locked = status === "locked";
+  const completed = status === "completed";
+  const active = status === "in-progress" || status === "available";
   const best = bestScore(state, m.id);
   const attempts = state.modules[m.id]?.attempts.length ?? 0;
-  const prevPassedNotReviewed = locked && m.id > 1 && hasPassed(state, m.id - 1);
+  const pct = modulePercent(state, m.id);
 
-  const quizStatus =
-    status === "completed" ? `Passed · best ${best}/10`
-    : attempts > 0 ? `Not passed · best ${best}/10`
-    : state.modules[m.id]?.draft ? "Assessment in progress"
-    : "Not attempted";
+  const quizNote =
+    completed
+      ? `Best ${best}/10`
+      : attempts > 0
+        ? `Best ${best}/10 · retake needed`
+        : state.modules[m.id]?.draft
+          ? "Quiz in progress"
+          : "10-question quiz";
 
   const cta =
-    status === "completed" ? "Review module"
-    : status === "in-progress" ? "Continue"
-    : "Start module";
+    completed ? "Review" : status === "in-progress" ? "Continue" : "Start";
 
   return (
     <motion.li
-      initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, delay: index * 0.05, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={locked ? undefined : { y: -2 }}
-      className={cn(
-        "rounded-card border bg-surface p-5 shadow-card transition-shadow duration-200 sm:p-6",
-        locked ? "border-line bg-surface/60" : "border-line hover:shadow-lift",
-      )}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+      className="relative flex gap-4 sm:gap-5"
       aria-label={`Module ${m.id}: ${m.title}, ${STATUS[status].label}`}
     >
-      <div className="flex flex-col gap-5 md:flex-row md:items-center">
-        <div className="flex items-start gap-4 md:flex-1">
-          <div
-            className={cn(
-              "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl",
-              locked ? "bg-black/[0.04] text-muted" : status === "completed" ? "bg-success-light text-success" : "bg-accent-light text-accent",
-            )}
-          >
-            {locked ? <Lock className="h-5 w-5" aria-hidden /> : status === "completed" ? <CheckCircle2 className="h-5 w-5" aria-hidden /> : <ModuleIcon name={m.icon} className="h-5 w-5" />}
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="num text-xs text-muted">MODULE {String(m.id).padStart(2, "0")}</span>
-              <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>
-            </div>
-            <h3 className={cn("mt-1 text-lg font-semibold tracking-tight", locked && "text-ink/60")}>{m.title}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted">{m.summary}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-              <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" aria-hidden />{m.minutes} min</span>
-              <span>Quiz: {quizStatus}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 md:w-56 md:shrink-0">
-          <div>
-            <div className="mb-1.5 flex justify-between text-xs text-muted">
-              <span>Progress</span>
-              <span className="num">{modulePercent(state, m.id)}%</span>
-            </div>
-            <ProgressBar value={modulePercent(state, m.id)} label={`Module ${m.id} progress`} tone={status === "completed" ? "success" : "accent"} />
-          </div>
-          {locked ? (
-            <div>
-              <button type="button" disabled aria-disabled="true" className="inline-flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-line bg-black/[0.03] px-5 text-sm font-medium text-muted">
-                <Lock className="h-4 w-4" aria-hidden /> Locked
-              </button>
-              <p className="mt-2 text-xs leading-snug text-muted">
-                {prevPassedNotReviewed ? (
-                  <>Review your <Link href={`/results/${m.id - 1}`} className="underline underline-offset-2 hover:text-ink">Module {m.id - 1} results</Link> to unlock.</>
-                ) : (
-                  <>Pass Module {m.id - 1} with 8/10 to unlock.</>
-                )}
-              </p>
-            </div>
-          ) : (
-            <ButtonLink href={`/modules/${m.id}`} variant={status === "completed" ? "secondary" : "primary"} className="w-full">
-              {cta} <ArrowRight className="h-4 w-4" aria-hidden />
-            </ButtonLink>
+      {/* Clean vertical stepping-stone rail */}
+      <div className="hidden flex-col items-center sm:flex" aria-hidden>
+        <div
+          className={cn(
+            "num z-10 mt-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+            completed
+              ? "border-success border-b-2 border-b-[#3C5C47] bg-success text-white"
+              : active
+                ? "border-accent border-b-2 border-b-accent-dark bg-accent-light text-accent-dark"
+                : "border-line bg-surface text-muted",
           )}
+        >
+          {completed ? <CheckCircle2 className="h-4 w-4" strokeWidth={2} /> : String(m.id).padStart(2, "0")}
+        </div>
+        {!isLast && (
+          <div className={cn("mt-1.5 w-0.5 flex-1 rounded-full", completed ? "bg-success/40" : "bg-line")} />
+        )}
+      </div>
+
+      {/* Streamlined Module Row Card */}
+      <div
+        className={cn(
+          "flex-1 rounded-card border bg-surface px-5 py-4 transition-colors duration-150 sm:px-6 sm:py-5",
+          locked
+            ? "border-line/80 bg-surface/60"
+            : active
+              ? "border-accent/35 shadow-card"
+              : "border-line hover:border-accent/30",
+        )}
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="num text-xs text-muted sm:hidden">0{m.id}</span>
+              <h3 className={cn("text-base font-semibold tracking-tight sm:text-lg", locked ? "text-ink/55" : "text-ink")}>
+                {m.title}
+              </h3>
+              <Badge tone={STATUS[status].tone}>
+                {completed && best !== null ? `Passed ${best}/10` : STATUS[status].label}
+              </Badge>
+            </div>
+
+            <p className="mt-1 text-sm text-muted">{m.summary}</p>
+
+            {locked ? (
+              <p className="mt-2.5 text-xs text-muted">
+                Pass Module {m.id - 1} with 8/10 to unlock.
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                  {m.minutes} min
+                </span>
+                <span>{quizNote}</span>
+                <div className="flex items-center gap-2">
+                  <ProgressBar
+                    value={pct}
+                    label={`Module ${m.id} progress`}
+                    tone={completed ? "success" : "accent"}
+                    className="w-20"
+                  />
+                  <span className="num">{pct}%</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="shrink-0">
+            {locked ? (
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-canvas/70 px-3.5 text-xs font-medium text-muted">
+                <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Locked
+              </span>
+            ) : (
+              <ButtonLink
+                href={`/modules/${m.id}`}
+                variant={completed ? "secondary" : "primary"}
+                size="sm"
+              >
+                {cta} <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+              </ButtonLink>
+            )}
+          </div>
         </div>
       </div>
     </motion.li>

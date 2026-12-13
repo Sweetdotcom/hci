@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { PartyPopper } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Lock } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/layout/Container";
 import { ModuleCard } from "@/components/dashboard/ModuleCard";
-import { Card, Eyebrow, LoadingState, ProgressBar } from "@/components/ui/primitives";
+import { Badge, LoadingState, ProgressBar } from "@/components/ui/primitives";
 import { useProgress } from "@/hooks/useProgress";
 import { MODULES, getModule } from "@/data/modules";
-import { courseStats, isCourseComplete, moduleStatus } from "@/lib/quiz-engine";
+import { bestScore, courseStats, isCourseComplete, modulePercent, moduleStatus } from "@/lib/quiz-engine";
+import { cn } from "@/lib/cn";
 
 export default function DashboardPage() {
   const { state, ready, storageError } = useProgress();
@@ -19,76 +21,196 @@ export default function DashboardPage() {
   const done = isCourseComplete(state);
   const fresh = stats.attempts === 0 && MODULES.every((m) => (state.modules[m.id]?.lessonStep ?? 0) === 0);
 
-  const tiles = [
-    { label: "Completed", value: `${stats.completed}/${stats.total}`, hint: "modules passed" },
-    { label: "Current module", value: current ? `0${current.id}` : "—", hint: current ? current.title : "All done" },
-    { label: "Locked", value: String(stats.locked), hint: "modules ahead" },
-    { label: "Questions answered", value: String(stats.questionsAnswered), hint: `of ${stats.totalQuestions}, across all attempts` },
-    { label: "Average score", value: stats.averagePercent === null ? "—" : `${stats.averagePercent}%`, hint: stats.attempts ? `${stats.attempts} attempt${stats.attempts > 1 ? "s" : ""}` : "no attempts yet" },
+  const currentMp = current ? state.modules[current.id] : null;
+  const currentPct = current ? modulePercent(state, current.id) : 100;
+  const currentStep = Math.min((currentMp?.lessonStep ?? 0) + 1, 5);
+  const hasHighScore = MODULES.some((m) => (bestScore(state, m.id) ?? 0) >= 9);
+
+  const milestones = [
+    { title: "First module passed", unlocked: stats.completed >= 1 },
+    { title: "90%+ score", unlocked: hasHighScore },
+    { title: "Halfway (3/5)", unlocked: stats.completed >= 3 },
+    { title: "Course complete", unlocked: done },
   ];
 
   return (
-    <Container className="py-10 sm:py-14">
+    <Container className="max-w-5xl py-10 sm:py-14">
       {storageError && (
         <p role="alert" className="mb-6 rounded-lg border border-warning/30 bg-warning-light px-4 py-3 text-sm text-[#7a5a22]">
           Your browser is blocking local storage, so progress can’t be saved between visits.
         </p>
       )}
-      <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-        <Eyebrow>Dashboard</Eyebrow>
-        <div className="mt-3 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Welcome back.</h1>
-            <p className="mt-2 text-muted">
-              {done ? "You’ve completed the whole course. Revisit any module whenever you like."
-                : fresh ? "Start with Module 01 — every great understanding of motion begins with speed and velocity."
-                : "Steady progress beats cramming. Pick up where you left off."}
-            </p>
-          </div>
-          <div className="w-full max-w-sm">
-            <div className="mb-2 flex items-baseline justify-between text-sm">
-              <span className="text-muted">Overall course progress</span>
-              <span className="num text-2xl font-medium">{stats.percent}%</span>
-            </div>
-            <ProgressBar value={stats.percent} label="Overall course progress" tone={done ? "success" : "accent"} />
-          </div>
+
+      {/* Clean Page Header */}
+      <header className="flex flex-col justify-between gap-6 border-b border-line pb-7 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="font-serif text-3xl font-medium tracking-[-0.015em] text-ink sm:text-4xl">
+            {done ? "Course complete." : fresh ? "Start learning." : "Welcome back."}
+          </h1>
+          <p className="mt-1.5 text-sm text-muted sm:text-base">
+            {done
+              ? "All five modules passed. Revisit any lesson or inspect your gradebook below."
+              : fresh
+                ? "Begin with Module 01: Speed and Velocity."
+                : "Pick up right where you left off."}
+          </p>
         </div>
+
+        <div className="w-full max-w-xs space-y-2">
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="text-muted">Course progress</span>
+            <span className="num font-semibold text-ink">{stats.percent}%</span>
+          </div>
+          <ProgressBar value={stats.percent} label="Overall course progress" tone={done ? "success" : "accent"} />
+        </div>
+      </header>
+
+      {/* Open Hairline KPI Summary Strip (zero nested cards) */}
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-5 border-b border-line py-6 sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted">Modules passed</dt>
+          <dd className="num mt-1 text-2xl font-semibold text-ink">{stats.completed}/{stats.total}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Current unit</dt>
+          <dd className="num mt-1 text-2xl font-semibold text-ink">
+            {current ? String(current.id).padStart(2, "0") : "Done"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Questions answered</dt>
+          <dd className="num mt-1 text-2xl font-semibold text-ink">
+            {stats.questionsAnswered}/{stats.totalQuestions}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Average score</dt>
+          <dd className="num mt-1 text-2xl font-semibold text-ink">
+            {stats.averagePercent === null ? "—" : `${stats.averagePercent}%`}
+          </dd>
+        </div>
+      </dl>
+
+      {/* Single Calm Focus Banner: Continue Learning / Course Complete */}
+      <motion.section
+        aria-label={done ? "Course completion" : "Continue learning"}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="mt-8"
+      >
+        {done ? (
+          <div className="flex flex-col items-start justify-between gap-5 rounded-card border border-success/30 bg-success-light/85 px-6 py-6 sm:flex-row sm:items-center">
+            <div>
+              <p className="num text-xs font-medium text-success">5/5 MODULES PASSED</p>
+              <h2 className="mt-1 font-serif text-2xl font-medium text-ink">All course assessments complete.</h2>
+              <p className="mt-1 text-sm text-ink/75">Review your final transcript or revisit any physics lab.</p>
+            </div>
+            <ButtonLink href="/complete" size="md">
+              View Certificate <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            </ButtonLink>
+          </div>
+        ) : current ? (
+          <div className="flex flex-col items-start justify-between gap-6 rounded-card border border-accent/25 bg-accent-light/70 px-6 py-6 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="num text-xs font-semibold text-accent-dark">
+                  {fresh ? "UP NEXT" : "CONTINUE"} · MODULE {String(current.id).padStart(2, "0")}
+                </span>
+                <Badge tone="accent" className="bg-surface/90">
+                  {currentMp?.lessonCompleted ? "Assessment ready" : `Step ${currentStep} of 5`}
+                </Badge>
+              </div>
+              <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.01em] text-ink">
+                {current.title}
+              </h2>
+              <p className="mt-1 max-w-xl text-sm text-ink/75">{current.summary}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                  {current.minutes} min
+                </span>
+                <span className="num">{currentPct}% complete</span>
+              </div>
+            </div>
+            <div className="shrink-0">
+              <ButtonLink
+                href={currentMp?.lessonCompleted ? `/assessment/${current.id}` : `/modules/${current.id}`}
+                size="lg"
+              >
+                {currentMp?.lessonCompleted
+                  ? "Take Assessment"
+                  : fresh
+                    ? "Start Module 01"
+                    : "Continue Lesson"}
+                <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              </ButtonLink>
+            </div>
+          </div>
+        ) : null}
       </motion.section>
 
-      {done && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-8">
-          <Card className="flex flex-col items-start justify-between gap-4 border-success/30 bg-success-light p-5 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-3">
-              <PartyPopper className="h-5 w-5 text-success" aria-hidden />
-              <p className="text-sm font-medium">Course complete: all five modules passed.</p>
-            </div>
-            <ButtonLink href="/complete" size="sm">View completion</ButtonLink>
-          </Card>
-        </motion.div>
-      )}
-
-      <section aria-label="Course progress overview" className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-        {tiles.map((t, i) => (
-          <motion.div key={t.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.05 + i * 0.03 }}>
-            <Card className="h-full p-4">
-              <p className="text-xs text-muted">{t.label}</p>
-              <p className="num mt-2 text-2xl font-medium">{t.value}</p>
-              <p className="mt-1 truncate text-xs text-muted" title={t.hint}>{t.hint}</p>
-            </Card>
-          </motion.div>
-        ))}
-      </section>
-
-      <section id="modules" className="mt-14 scroll-mt-24" aria-labelledby="modules-title">
-        <div className="mb-5 flex items-end justify-between">
-          <h2 id="modules-title" className="text-xl font-semibold tracking-tight">Learning modules</h2>
-          <p className="text-sm text-muted">Pass each with 8/10 to continue.</p>
+      {/* Clean Learning Path (01 → 05) */}
+      <section id="modules" className="mt-12 scroll-mt-24" aria-labelledby="modules-title">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 id="modules-title" className="font-serif text-2xl font-medium tracking-[-0.01em] text-ink">
+              Learning path
+            </h2>
+            <p className="mt-0.5 text-sm text-muted">Pass each assessment with 8/10 to unlock the next unit.</p>
+          </div>
+          <Link
+            href="/progress"
+            className="text-xs font-medium text-accent underline-offset-4 hover:text-accent-dark hover:underline"
+          >
+            View full gradebook →
+          </Link>
         </div>
-        <ol className="flex flex-col gap-4">
+
+        <ol className="flex flex-col gap-3.5">
           {MODULES.map((m, i) => (
-            <ModuleCard key={m.id} module={m} index={i} status={moduleStatus(state, m.id)} state={state} />
+            <ModuleCard
+              key={m.id}
+              module={m}
+              index={i}
+              status={moduleStatus(state, m.id)}
+              state={state}
+              isLast={i === MODULES.length - 1}
+            />
           ))}
         </ol>
+      </section>
+
+      {/* Quiet, Compact Milestones Row at the Bottom */}
+      <section aria-labelledby="milestones-title" className="mt-12 border-t border-line pt-7">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="milestones-title" className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Milestones
+          </h2>
+          <span className="num text-xs text-muted">
+            {milestones.filter((m) => m.unlocked).length}/{milestones.length} earned
+          </span>
+        </div>
+        <ul className="mt-3.5 flex flex-wrap gap-2">
+          {milestones.map((ms) => (
+            <li
+              key={ms.title}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium",
+                ms.unlocked
+                  ? "border-accent/30 bg-accent-light/70 text-accent-dark"
+                  : "border-line bg-surface text-muted",
+              )}
+            >
+              {ms.unlocked ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-success" strokeWidth={2} aria-hidden />
+              ) : (
+                <Lock className="h-3 w-3 text-muted/70" strokeWidth={1.75} aria-hidden />
+              )}
+              {ms.title}
+            </li>
+          ))}
+        </ul>
       </section>
     </Container>
   );

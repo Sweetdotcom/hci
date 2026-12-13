@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { DemoShell, PlayControls, Readout, Slider, useTimeline } from "./shared";
+import { DemoShell, LiveEquationBar, PlayControls, PresetBar, Readout, Slider, useTimeline } from "./shared";
 
 export function AccelerationDemo() {
   const [vi, setVi] = useState(0);
   const [vf, setVf] = useState(20);
   const [t, setT] = useState(5);
+  const [hl, setHl] = useState<string | null>(null);
   const tl = useTimeline(t);
 
   const a = (vf - vi) / t;
@@ -28,11 +29,47 @@ export function AccelerationDemo() {
   const sign = a > 0 ? "Positive: velocity increasing" : a < 0 ? "Negative: velocity decreasing" : "Zero: constant velocity";
   const behaviour = a === 0 ? "Moving at constant velocity" : vi * a > 0 || vi === 0 ? "Speeding up" : "Slowing down";
   const reset = () => tl.reset();
+  const applyPreset = (i: number, f: number, dur: number) => {
+    setVi(i);
+    setVf(f);
+    setT(dur);
+    reset();
+  };
+  const solved = Math.abs(a - -4) < 0.05 && vi > 0;
 
   return (
     <DemoShell
       title="Velocity–time explorer"
       description="Change the velocities and the time interval. The slope of the velocity–time line is the acceleration."
+      challenge={{
+        goal: "Create a braking motion from a positive velocity with an acceleration of −4.0 m/s².",
+        hint: "Hint: set initial velocity higher than final velocity so (vf − vi) ÷ t = −4.",
+        solved,
+      }}
+      presets={
+        <PresetBar
+          presets={[
+            { label: "Pulling away", active: vi === 0 && vf === 20 && t === 5, onSelect: () => applyPreset(0, 20, 5) },
+            { label: "Braking stop", active: vi === 20 && vf === 0 && t === 5, onSelect: () => applyPreset(20, 0, 5) },
+            { label: "Steady cruise", active: vi === 10 && vf === 10 && t === 5, onSelect: () => applyPreset(10, 10, 5) },
+          ]}
+        />
+      }
+      equation={
+        <LiveEquationBar
+          activeId={hl}
+          onHighlight={setHl}
+          parts={[
+            { id: "slope", symbol: "a", value: `${a > 0 ? "+" : ""}${a.toFixed(2)} m/s²`, tone: "accent" },
+            { op: "= (" },
+            { id: "vf", symbol: "vf", value: `${vf}`, tone: "warning" },
+            { op: "−" },
+            { id: "vi", symbol: "vi", value: `${vi}`, tone: "ink" },
+            { op: ") ÷" },
+            { id: "t", symbol: "t", value: `${t} s`, tone: "ink" },
+          ]}
+        />
+      }
       controls={
         <>
           <Slider label="Initial velocity (vi)" value={vi} min={-20} max={20} unit="m/s" onChange={(n) => { setVi(n); reset(); }} />
@@ -65,8 +102,14 @@ export function AccelerationDemo() {
             <text x="44" y={gy(g) + 3} textAnchor="end" fontSize="9" fill="#686C66" fontFamily="var(--font-mono)">{g}</text>
           </g>
         ))}
-        <text x="290" y="114" fontSize="10" fill="#686C66" textAnchor="end">t (s) →  {t}</text>
-        <line x1={gx(0)} y1={gy(vi)} x2={gx(t)} y2={gy(vf)} stroke="#526B5B" strokeWidth="2" />
+        <text x="290" y="114" fontSize="10" fill={hl === "t" ? "#242722" : "#686C66"} fontWeight={hl === "t" ? "700" : "400"} textAnchor="end">t (s) →  {t}</text>
+        <line
+          x1={gx(0)} y1={gy(vi)} x2={gx(t)} y2={gy(vf)}
+          stroke="#526B5B"
+          strokeWidth={hl === "slope" ? "4.5" : "2.2"}
+        />
+        <circle cx={gx(0)} cy={gy(vi)} r={hl === "vi" ? "7" : "3.5"} fill={hl === "vi" ? "#242722" : "#E8EEE8"} stroke="#242722" strokeWidth="1.5" />
+        <circle cx={gx(t)} cy={gy(vf)} r={hl === "vf" ? "7" : "3.5"} fill={hl === "vf" ? "#B58B4B" : "#E8EEE8"} stroke="#B58B4B" strokeWidth="1.5" />
         <circle cx={gx(tau)} cy={gy(v)} r="5" fill="#526B5B" />
         <text x="320" y="40" fontSize="12" fill="#242722" fontFamily="var(--font-mono)">slope = a = {a.toFixed(2)} m/s²</text>
         <text x="320" y="60" fontSize="10" fill="#686C66">t = {tau.toFixed(1)} s</text>

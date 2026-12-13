@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { DemoShell, Readout, Slider } from "./shared";
+import { DemoShell, LiveEquationBar, PresetBar, Readout, Slider } from "./shared";
 
 const TRACK = 20; // metres; the block wraps around so the motion can be watched indefinitely
 
@@ -11,6 +11,7 @@ const TRACK = 20; // metres; the block wraps around so the motion can be watched
 export function ForceDemo() {
   const [mass, setMass] = useState(5);
   const [force, setForce] = useState(20);
+  const [hl, setHl] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [sim, setSim] = useState({ x: 0, v: 0, t: 0 });
   const live = useRef({ x: 0, v: 0, t: 0 });
@@ -45,20 +46,48 @@ export function ForceDemo() {
   const size = 26 + mass * 1.6;
   const arrowLen = Math.min(120, Math.abs(force) * 2.4);
   const dir = Math.sign(force);
+  const solved = Math.abs(a - 5) < 0.05;
 
   return (
     <DemoShell
       title="Force and mass simulator"
       description="A block on a frictionless surface. Choose a mass and a net force, then press Apply force. Try a force of 0 after the block is moving."
+      challenge={{
+        goal: "Tune mass and net force so the block accelerates at exactly +5.00 m/s².",
+        hint: "Hint: use a = F ÷ m (for example, 40 N on an 8 kg block, or 25 N on 5 kg).",
+        solved,
+      }}
+      presets={
+        <PresetBar
+          presets={[
+            { label: "Light & nimble", active: mass === 2 && force === 20, onSelect: () => { setMass(2); setForce(20); } },
+            { label: "Heavy crate", active: mass === 10 && force === 20, onSelect: () => { setMass(10); setForce(20); } },
+            { label: "Zero net force", active: force === 0, onSelect: () => { setForce(0); } },
+          ]}
+        />
+      }
+      equation={
+        <LiveEquationBar
+          activeId={hl}
+          onHighlight={setHl}
+          parts={[
+            { symbol: "a", value: `${a > 0 ? "+" : ""}${a.toFixed(2)} m/s²` },
+            { op: "=" },
+            { id: "force", symbol: "F", value: `${force} N`, tone: "danger" },
+            { op: "÷" },
+            { id: "mass", symbol: "m", value: `${mass} kg`, tone: "accent" },
+          ]}
+        />
+      }
       controls={
         <>
           <Slider label="Mass (m)" value={mass} min={1} max={20} unit="kg" onChange={setMass} />
           <Slider label="Net force (F)" value={force} min={-50} max={50} step={5} unit="N" hint="Negative pushes to the left." onChange={setForce} />
           <div className="flex gap-2">
             <Button size="sm" onClick={() => setRunning((r) => !r)}>
-              {running ? <><Pause className="h-4 w-4" aria-hidden /> Pause</> : <><Play className="h-4 w-4" aria-hidden /> Apply force</>}
+              {running ? <><Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Pause</> : <><Play className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Apply force</>}
             </Button>
-            <Button size="sm" variant="secondary" onClick={reset}><RotateCcw className="h-4 w-4" aria-hidden /> Reset</Button>
+            <Button size="sm" variant="secondary" onClick={reset}><RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Reset</Button>
           </div>
         </>
       }
@@ -89,12 +118,27 @@ export function ForceDemo() {
         ))}
         <text x="30" y="168" fontSize="10" fill="#686C66" fontFamily="var(--font-mono)">0 m</text>
         <text x="510" y="168" fontSize="10" fill="#686C66" fontFamily="var(--font-mono)" textAnchor="end">{TRACK} m (track wraps)</text>
-        <rect x={px - size / 2} y={140 - size} width={size} height={size} rx="4" fill="#526B5B" />
+        <rect
+          x={px - size / 2}
+          y={140 - size}
+          width={size}
+          height={size}
+          rx="4"
+          fill="#526B5B"
+          stroke={hl === "mass" ? "#242722" : "none"}
+          strokeWidth={hl === "mass" ? "3" : "0"}
+          opacity={hl === "force" ? "0.55" : "1"}
+        />
         <text x={px} y={140 - size / 2 + 4} textAnchor="middle" fontSize="11" fill="#fff" fontFamily="var(--font-mono)">{mass} kg</text>
         {dir !== 0 && (
-          <g>
-            <line x1={px} y1={140 - size - 16} x2={px + dir * arrowLen} y2={140 - size - 16} stroke="#B65F59" strokeWidth="3" markerEnd="url(#fd-arr)" />
-            <text x={px + dir * arrowLen / 2} y={140 - size - 24} textAnchor="middle" fontSize="11" fill="#B65F59" fontFamily="var(--font-mono)">{Math.abs(force)} N</text>
+          <g opacity={hl === "mass" ? "0.35" : "1"}>
+            <line
+              x1={px} y1={140 - size - 16} x2={px + dir * arrowLen} y2={140 - size - 16}
+              stroke="#B65F59"
+              strokeWidth={hl === "force" ? "5" : "3"}
+              markerEnd="url(#fd-arr)"
+            />
+            <text x={px + dir * arrowLen / 2} y={140 - size - 24} textAnchor="middle" fontSize="11" fontWeight={hl === "force" ? "700" : "400"} fill="#B65F59" fontFamily="var(--font-mono)">{Math.abs(force)} N</text>
           </g>
         )}
       </svg>

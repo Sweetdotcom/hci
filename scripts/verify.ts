@@ -29,9 +29,7 @@ s = r.state;
 check("4. 7/10 fails and does not unlock module 2", !r.summary.passed && !isUnlocked(s, 2) && moduleStatus(s, 1) === "in-progress");
 check("7. Failed student can retake (attempts accumulate)", (r = recordAttempt(s, 1, sheet(1, 8))).state.modules[1].attempts.length === 2);
 s = r.state;
-check("5a. 8/10 passes but next module stays locked until review", r.summary.passed && !isUnlocked(s, 2));
-s = review(s, 1);
-check("5b. ...and unlocks after review", isUnlocked(s, 2) && !isUnlocked(s, 3));
+check("5. 8/10 passes and immediately unlocks module 2", r.summary.passed && isUnlocked(s, 2) && !isUnlocked(s, 3));
 
 r = recordAttempt(s, 2, sheet(2, 10));
 check("6. 10/10 marks module completed", r.summary.score === 10 && moduleStatus(r.state, 2) === "completed" && hasPassed(r.state, 2));

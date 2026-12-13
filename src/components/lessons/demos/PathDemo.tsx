@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DemoShell, PlayControls, Readout, useTimeline } from "./shared";
+import { DemoShell, LiveEquationBar, PlayControls, PresetBar, Readout, useTimeline } from "./shared";
 import { cn } from "@/lib/cn";
 
 interface Route { name: string; points: [number, number][] }
@@ -14,6 +14,7 @@ const ROUTES: Route[] = [
 
 export function PathDemo() {
   const [routeIdx, setRouteIdx] = useState(1);
+  const [hl, setHl] = useState<string | null>(null);
   const route = ROUTES[routeIdx];
   const { segs, total } = useMemo(() => {
     const segs = route.points.slice(1).map((pt, i) => {
@@ -42,11 +43,40 @@ export function PathDemo() {
   const S = 40, ox = 40, oy = 205; // 40 px per metre
   const P = ([x, y]: [number, number]) => `${ox + x * S},${oy - y * S}`;
   const select = (i: number) => { setRouteIdx(i); tl.reset(); };
+  const solved = covered > 20 && disp < 0.1;
 
   return (
     <DemoShell
       title="Path explorer"
       description="Pick a route and play. The solid line is the path (distance); the dashed arrow is the straight line from the start (displacement)."
+      challenge={{
+        goal: "Complete a walk covering more than 20 m of distance while ending with 0.0 m displacement.",
+        hint: "Hint: choose the Round trip route and walk or scrub all the way to the finish.",
+        solved,
+      }}
+      presets={
+        <PresetBar
+          label="Scrub"
+          presets={[
+            { label: "Start (0%)", active: tl.p === 0, onSelect: () => { tl.pause(); tl.set(0); } },
+            { label: "Halfway (50%)", active: Math.abs(tl.p - 0.5) < 0.02, onSelect: () => { tl.pause(); tl.set(0.5); } },
+            { label: "Finish (100%)", active: tl.p >= 0.995, onSelect: () => { tl.pause(); tl.set(1); } },
+          ]}
+        />
+      }
+      equation={
+        <LiveEquationBar
+          activeId={hl}
+          onHighlight={setHl}
+          parts={[
+            { id: "path", symbol: "Distance", value: `${covered.toFixed(1)} m`, tone: "accent" },
+            { op: "≥" },
+            { id: "disp", symbol: "|Δr|", value: `${disp.toFixed(1)} m`, tone: "warning" },
+            { op: "·" },
+            { id: "pos", symbol: "(Δx, Δy)", value: `(${dx.toFixed(1)}, ${dy.toFixed(1)})`, tone: "ink" },
+          ]}
+        />
+      }
       controls={
         <>
           <fieldset>
@@ -63,8 +93,23 @@ export function PathDemo() {
           </fieldset>
           <PlayControls playing={tl.playing} onPlay={tl.play} onPause={tl.pause} onReset={tl.reset} playLabel="Walk" />
           <div>
-            <label htmlFor="path-scrub" className="mb-2 block text-sm font-medium">Scrub along the path</label>
-            <input id="path-scrub" type="range" className="range" min={0} max={1} step={0.005} value={tl.p} onChange={(e) => tl.set(Number(e.target.value))} />
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <label htmlFor="path-scrub" className="text-sm font-medium">Scrub along the path</label>
+              <output htmlFor="path-scrub" className="num rounded bg-accent-light/70 px-1.5 py-0.5 text-xs font-medium text-accent-dark">
+                {Math.round(tl.p * 100)}%
+              </output>
+            </div>
+            <input
+              id="path-scrub"
+              type="range"
+              className="range"
+              style={{ ["--range-pct" as string]: `${tl.p * 100}%` }}
+              min={0}
+              max={1}
+              step={0.005}
+              value={tl.p}
+              onChange={(e) => tl.set(Number(e.target.value))}
+            />
           </div>
         </>
       }
@@ -91,13 +136,28 @@ export function PathDemo() {
         </defs>
         <rect x={ox} y={oy - 5 * S} width={9.5 * S} height={5 * S} fill="url(#pd-grid)" />
         <polyline points={route.points.map(P).join(" ")} fill="none" stroke="#C9CFC9" strokeWidth="2" strokeDasharray="2 4" />
-        <polyline points={trail.map(P).join(" ")} fill="none" stroke="#526B5B" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <polyline
+          points={trail.map(P).join(" ")}
+          fill="none"
+          stroke="#526B5B"
+          strokeWidth={hl === "path" ? "5" : "3"}
+          opacity={hl === "disp" ? "0.3" : "1"}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
         {disp > 0.05 && (
-          <line x1={ox} y1={oy} x2={ox + cur[0] * S} y2={oy - cur[1] * S} stroke="#B58B4B" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#pd-arr)" />
+          <line
+            x1={ox} y1={oy} x2={ox + cur[0] * S} y2={oy - cur[1] * S}
+            stroke="#B58B4B"
+            strokeWidth={hl === "disp" ? "4" : "2"}
+            opacity={hl === "path" ? "0.3" : "1"}
+            strokeDasharray="6 4"
+            markerEnd="url(#pd-arr)"
+          />
         )}
         <circle cx={ox} cy={oy} r="4.5" fill="#fff" stroke="#242722" strokeWidth="1.5" />
         <text x={ox - 6} y={oy + 16} fontSize="10" fill="#686C66">Start</text>
-        <circle cx={ox + cur[0] * S} cy={oy - cur[1] * S} r="7" fill="#526B5B" stroke="#fff" strokeWidth="2" />
+        <circle cx={ox + cur[0] * S} cy={oy - cur[1] * S} r={hl === "pos" ? "9" : "7"} fill="#526B5B" stroke={hl === "pos" ? "#242722" : "#fff"} strokeWidth="2" />
         <g fontSize="10" fontFamily="var(--font-mono)">
           <line x1="260" y1="14" x2="284" y2="14" stroke="#526B5B" strokeWidth="3" /><text x="290" y="17" fill="#686C66">distance (path)</text>
           <line x1="260" y1="30" x2="284" y2="30" stroke="#B58B4B" strokeWidth="2" strokeDasharray="6 4" /><text x="290" y="33" fill="#686C66">displacement</text>

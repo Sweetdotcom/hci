@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { DemoShell, PlayControls, Readout, Slider, useTimeline } from "./shared";
+import { DemoShell, LiveEquationBar, PlayControls, PresetBar, Readout, Slider, useTimeline } from "./shared";
 
 /** Straight-line track: the object goes out, then back, covering `distance` and ending `displacement` from the start. */
 export function VelocityDemo() {
   const [distance, setDistance] = useState(60);
   const [displacement, setDisplacement] = useState(20);
   const [time, setTime] = useState(6);
+  const [hl, setHl] = useState<string | null>(null);
   const tl = useTimeline(time);
 
   const s = Math.max(-distance, Math.min(distance, displacement));
@@ -21,11 +22,47 @@ export function VelocityDemo() {
   const span = Math.max(1, hi - lo);
   const X = (v: number) => 36 + ((v - lo) / span) * 528;
   const reset = () => tl.reset();
+  const applyPreset = (d: number, disp: number, t: number) => {
+    setDistance(d);
+    setDisplacement(disp);
+    setTime(t);
+    reset();
+  };
+  const solved = Math.abs(speed - 10) < 0.05 && Math.abs(velocity) < 0.05;
 
   return (
     <DemoShell
       title="Out-and-back track"
       description="Set the total distance travelled, the final displacement and the time. The object goes out to a turning point and returns so both values are satisfied."
+      challenge={{
+        goal: "Achieve an average speed of 10.0 m/s while keeping average velocity at 0.0 m/s.",
+        hint: "Hint: end back at the starting point (displacement = 0 m) with distance ÷ time = 10.",
+        solved,
+      }}
+      presets={
+        <PresetBar
+          presets={[
+            { label: "Out & back", active: distance === 60 && s === 20 && time === 6, onSelect: () => applyPreset(60, 20, 6) },
+            { label: "Round trip", active: distance === 60 && s === 0 && time === 6, onSelect: () => applyPreset(60, 0, 6) },
+            { label: "Straight line", active: distance === 80 && s === 80 && time === 8, onSelect: () => applyPreset(80, 80, 8) },
+          ]}
+        />
+      }
+      equation={
+        <LiveEquationBar
+          activeId={hl}
+          onHighlight={setHl}
+          parts={[
+            { id: "disp", symbol: "Δx", value: `${s >= 0 ? "+" : ""}${s} m`, tone: "accent" },
+            { op: "÷" },
+            { id: "time", symbol: "t", value: `${time} s`, tone: "ink" },
+            { op: "=" },
+            { symbol: `${velocity >= 0 ? "+" : ""}${velocity.toFixed(2)} m/s` },
+            { op: "·" },
+            { id: "dist", symbol: "d", value: `${distance} m`, tone: "warning" },
+          ]}
+        />
+      }
       controls={
         <>
           <Slider label="Distance travelled" value={distance} min={10} max={100} step={5} unit="m" onChange={(v) => { setDistance(v); reset(); }} />
@@ -60,18 +97,34 @@ export function VelocityDemo() {
           </g>
         ))}
         {/* legs */}
-        <line x1={X(0)} y1="36" x2={X(out)} y2="36" stroke="#526B5B" strokeWidth="2" opacity="0.35" />
-        <line x1={X(out)} y1="50" x2={X(s)} y2="50" stroke="#B58B4B" strokeWidth="2" opacity="0.5" />
-        <text x="24" y="30" fontSize="10" fill="#686C66">Out</text>
-        <text x="24" y="64" fontSize="10" fill="#686C66">Back</text>
+        <line
+          x1={X(0)} y1="36" x2={X(out)} y2="36"
+          stroke={hl === "dist" ? "#B58B4B" : "#526B5B"}
+          strokeWidth={hl === "dist" ? "4" : "2"}
+          opacity={hl === "dist" ? "1" : hl ? "0.2" : "0.45"}
+        />
+        <line
+          x1={X(out)} y1="50" x2={X(s)} y2="50"
+          stroke="#B58B4B"
+          strokeWidth={hl === "dist" ? "4" : "2"}
+          opacity={hl === "dist" ? "1" : hl ? "0.2" : "0.55"}
+        />
+        <text x="24" y="30" fontSize="10" fill={hl === "dist" ? "#7a5a22" : "#686C66"} fontWeight={hl === "dist" ? "600" : "400"}>Out</text>
+        <text x="24" y="64" fontSize="10" fill={hl === "dist" ? "#7a5a22" : "#686C66"} fontWeight={hl === "dist" ? "600" : "400"}>Back</text>
         {/* displacement */}
         {Math.abs(s) > 0.01 && (
-          <line x1={X(0)} y1="150" x2={X(s)} y2="150" stroke="#526B5B" strokeWidth="2" markerEnd="url(#vd-arr)" />
+          <line
+            x1={X(0)} y1="150" x2={X(s)} y2="150"
+            stroke="#526B5B"
+            strokeWidth={hl === "disp" ? "4" : "2"}
+            opacity={hl === "disp" ? "1" : hl ? "0.25" : "1"}
+            markerEnd="url(#vd-arr)"
+          />
         )}
-        <text x="24" y="166" fontSize="10" fill="#526B5B">Displacement</text>
+        <text x="24" y="166" fontSize="10" fill="#526B5B" fontWeight={hl === "disp" ? "700" : "400"}>Displacement (Δx)</text>
         {/* start & object */}
         <circle cx={X(0)} cy="110" r="4" fill="#fff" stroke="#242722" />
-        <rect x={X(pos) - 11} y="86" width="22" height="18" rx="4" fill="#526B5B" />
+        <rect x={X(pos) - 11} y="86" width="22" height="18" rx="4" fill="#526B5B" stroke={hl === "time" ? "#242722" : "none"} strokeWidth="2" />
         <circle cx={X(pos) - 5} cy="106" r="3" fill="#242722" />
         <circle cx={X(pos) + 5} cy="106" r="3" fill="#242722" />
       </svg>
